@@ -1,0 +1,88 @@
+"use strict";
+
+const express = require("express");
+const cors = require("cors");
+const helmet = require("helmet");
+const { rateLimit } = require("express-rate-limit");
+
+const app = express();
+const FRONTEND_ORIGIN =
+  process.env.FRONTEND_ORIGIN || "https://callflow-lab.vercel.app";
+
+app.set("trust proxy", 1);
+app.disable("x-powered-by");
+app.use(helmet());
+
+app.use(
+  cors({
+    origin(origin, callback) {
+      // Requests without an Origin header (for example, server-to-server
+      // health probes) are allowed. Browser origins must match exactly.
+      if (!origin || origin === FRONTEND_ORIGIN) {
+        return callback(null, true);
+      }
+      return callback(new Error("Origin not allowed"));
+    },
+    methods: ["GET", "OPTIONS"],
+    allowedHeaders: ["Accept", "Content-Type"],
+    maxAge: 600,
+  })
+);
+
+const healthLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 60,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+});
+
+app.get("/", (_req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.json({
+    service: "safe-express-health-api",
+    status: "running",
+    health: "/health",
+  });
+});
+
+app.get("/health", healthLimiter, (_req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.status(200).json({
+    status: "alive",
+    service: "safe-express-health-api",
+    timestamp: new Date().toISOString(),
+  });
+});
+
+app.use((_req, res) => {
+  res.status(404).json({
+    status: "error",
+    message: "Route not found",
+  });
+});
+
+app.use((error, _req, res, next) => {
+  if (res.headersSent) return next(error);
+
+  if (error.message === "Origin not allowed") {
+    return res.status(403).json({
+      status: "error",
+      message: "Origin not allowed",
+    });
+  }
+
+  console.error("Unhandled request error:", error.message);
+  return res.status(500).json({
+    status: "error",
+    message: "Internal server error",
+  });
+});
+
+if (require.main === module) {
+  const port = Number(process.env.PORT) || 3000;
+  app.listen(port, "0.0.0.0", () => {
+    console.log(`Safe Express health API listening on port ${port}`);
+  });
+}
+
+module.exports = app;
