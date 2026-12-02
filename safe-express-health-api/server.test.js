@@ -15,6 +15,7 @@ async function withServer(run) {
   const server = app.listen(0, "127.0.0.1");
   await new Promise((resolve) => server.once("listening", resolve));
   const address = server.address();
+
   try {
     await run(`http://127.0.0.1:${address.port}`);
   } finally {
@@ -24,20 +25,26 @@ async function withServer(run) {
   }
 }
 
-test("GET / serves the monitor page and external assets", async () => {
+test("GET / serves the monitor page without caching", async () => {
   await withServer(async (base) => {
     const response = await fetch(base);
     const html = await response.text();
+
     assert.equal(response.status, 200);
     assert.match(response.headers.get("content-type"), /text\/html/);
+    assert.equal(response.headers.get("cache-control"), "no-store");
     assert.match(html, /Backend সংযোগ পরীক্ষা/);
     assert.match(html, /app\.css/);
     assert.match(html, /app\.js/);
+    assert.match(html, /<html lang="bn">/);
+    assert.match(html, /name="description"/);
 
     const css = await fetch(`${base}/app.css`);
     const js = await fetch(`${base}/app.js`);
     assert.equal(css.status, 200);
     assert.equal(js.status, 200);
+    assert.match(css.headers.get("content-type"), /text\/css/);
+    assert.match(js.headers.get("content-type"), /javascript/);
   });
 });
 
@@ -45,6 +52,7 @@ test("GET /health returns alive JSON without caching", async () => {
   await withServer(async (base) => {
     const response = await fetch(`${base}/health`);
     const body = await response.json();
+
     assert.equal(response.status, 200);
     assert.equal(body.status, "alive");
     assert.equal(body.service, "safe-express-health-api");
