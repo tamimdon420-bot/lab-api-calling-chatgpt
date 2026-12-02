@@ -2,6 +2,13 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
+
+process.env.FRONTEND_ORIGINS = [
+  "https://callflow-lab.vercel.app",
+  "https://callflow-gldoy1swj-temporarymail4720-4208.vercel.app",
+  "https://safe-express-health-api-production.up.railway.app",
+].join(",");
+
 const app = require("./server");
 
 async function withServer(run) {
@@ -17,33 +24,76 @@ async function withServer(run) {
   }
 }
 
-test("GET /health returns alive JSON", async () => {
+test("GET / serves the monitor page and external assets", async () => {
+  await withServer(async (base) => {
+    const response = await fetch(base);
+    const html = await response.text();
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get("content-type"), /text\/html/);
+    assert.match(html, /Backend সংযোগ পরীক্ষা/);
+    assert.match(html, /app\.css/);
+    assert.match(html, /app\.js/);
+
+    const css = await fetch(`${base}/app.css`);
+    const js = await fetch(`${base}/app.js`);
+    assert.equal(css.status, 200);
+    assert.equal(js.status, 200);
+  });
+});
+
+test("GET /health returns alive JSON without caching", async () => {
   await withServer(async (base) => {
     const response = await fetch(`${base}/health`);
     const body = await response.json();
     assert.equal(response.status, 200);
     assert.equal(body.status, "alive");
     assert.equal(body.service, "safe-express-health-api");
-    assert.ok(Number.isNaN(Date.parse(body.timestamp)) === false);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    assert.equal(Number.isNaN(Date.parse(body.timestamp)), false);
   });
 });
 
-test("unknown routes return 404", async () => {
+test("unknown and non-monitor routes return 404", async () => {
   await withServer(async (base) => {
-    const response = await fetch(`${base}/not-a-route`);
-    assert.equal(response.status, 404);
+    for (const route of ["/not-a-route", "/attack", "/send", "/sms"]) {
+      const response = await fetch(`${base}${route}`);
+      assert.equal(response.status, 404, route);
+    }
   });
 });
 
-test("allowed frontend origin receives CORS header", async () => {
+test("production frontend origin receives CORS header", async () => {
+  await withServer(async (base) => {
+    const origin = "https://callflow-lab.vercel.app";
+    const response = await fetch(`${base}/health`, {
+      headers: { Origin: origin },
+    });
+    assert.equal(response.headers.get("access-control-allow-origin"), origin);
+  });
+});
+
+test("preview frontend origin receives CORS header", async () => {
+  await withServer(async (base) => {
+    const origin = "https://callflow-gldoy1swj-temporarymail4720-4208.vercel.app";
+    const response = await fetch(`${base}/health`, {
+      headers: { Origin: origin },
+    });
+    assert.equal(response.headers.get("access-control-allow-origin"), origin);
+  });
+});
+
+test("CORS preflight permits GET from the approved preview", async () => {
   await withServer(async (base) => {
     const response = await fetch(`${base}/health`, {
-      headers: { Origin: "https://callflow-lab.vercel.app" },
+      method: "OPTIONS",
+      headers: {
+        Origin: "https://callflow-gldoy1swj-temporarymail4720-4208.vercel.app",
+        "Access-Control-Request-Method": "GET",
+        "Access-Control-Request-Headers": "accept",
+      },
     });
-    assert.equal(
-      response.headers.get("access-control-allow-origin"),
-      "https://callflow-lab.vercel.app"
-    );
+    assert.equal(response.status, 204);
+    assert.match(response.headers.get("access-control-allow-methods"), /GET/);
   });
 });
 
