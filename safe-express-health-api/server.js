@@ -24,18 +24,29 @@ app.set("trust proxy", 1);
 app.disable("x-powered-by");
 app.use(helmet());
 
+// The health endpoint exposes only non-sensitive uptime metadata. Permit the
+// opaque "null" origin used by a local file:// WebView on /health only.
+// All other routes remain restricted to the explicitly approved origins.
 app.use(
-  cors({
-    origin(origin, callback) {
-      const normalizedOrigin = origin ? origin.replace(/\/$/, "") : "";
-      if (!origin || FRONTEND_ORIGINS.has(normalizedOrigin)) {
-        return callback(null, true);
-      }
-      return callback(new Error("Origin not allowed"));
-    },
-    methods: ["GET", "OPTIONS"],
-    allowedHeaders: ["Accept", "Content-Type"],
-    maxAge: 600,
+  cors((req, callback) => {
+    const origin = req.header("Origin");
+    const normalizedOrigin = origin ? origin.replace(/\/$/, "") : "";
+    const localFileHealthCheck = req.path === "/health" && origin === "null";
+    const allowed =
+      !origin ||
+      FRONTEND_ORIGINS.has(normalizedOrigin) ||
+      localFileHealthCheck;
+
+    if (!allowed) {
+      return callback(new Error("Origin not allowed"), { origin: false });
+    }
+
+    return callback(null, {
+      origin: true,
+      methods: ["GET", "OPTIONS"],
+      allowedHeaders: ["Accept", "Content-Type"],
+      maxAge: 600,
+    });
   })
 );
 
