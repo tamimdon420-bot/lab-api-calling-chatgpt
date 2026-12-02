@@ -7,10 +7,12 @@ const helmet = require("helmet");
 const { rateLimit } = require("express-rate-limit");
 
 const app = express();
+
 const DEFAULT_ORIGINS = [
   "https://callflow-lab.vercel.app",
   "https://safe-express-health-api-production.up.railway.app",
 ];
+
 const FRONTEND_ORIGINS = new Set(
   (process.env.FRONTEND_ORIGINS || DEFAULT_ORIGINS.join(","))
     .split(",")
@@ -44,11 +46,25 @@ const healthLimiter = rateLimit({
   legacyHeaders: false,
 });
 
-// Serve the connection monitor from the same origin as the health endpoint.
-// External CSS/JS assets are compatible with Helmet's default CSP.
+// Serve health before static assets so a public file can never shadow /health.
+app.get("/health", healthLimiter, (_req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.status(200).json({
+    status: "alive",
+    service: "safe-express-health-api",
+    timestamp: new Date().toISOString(),
+  });
+});
+
+// Serve the monitor explicitly; this avoids an unreachable duplicate root route.
+app.get("/", (_req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.sendFile(path.join(__dirname, "public", "index.html"));
+});
+
 app.use(
   express.static(path.join(__dirname, "public"), {
-    index: "index.html",
+    index: false,
     etag: true,
     maxAge: 0,
     setHeaders(res, filePath) {
@@ -58,24 +74,6 @@ app.use(
     },
   })
 );
-
-app.get("/", (_req, res) => {
-  res.set("Cache-Control", "no-store");
-  res.json({
-    service: "safe-express-health-api",
-    status: "running",
-    health: "/health",
-  });
-});
-
-app.get("/health", healthLimiter, (_req, res) => {
-  res.set("Cache-Control", "no-store");
-  res.status(200).json({
-    status: "alive",
-    service: "safe-express-health-api",
-    timestamp: new Date().toISOString(),
-  });
-});
 
 app.use((_req, res) => {
   res.status(404).json({
