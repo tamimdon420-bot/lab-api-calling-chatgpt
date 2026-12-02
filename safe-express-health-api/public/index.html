@@ -1,34 +1,91 @@
 <!doctype html>
 <html lang="bn">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0b1220">
-<meta name="referrer" content="no-referrer">
-<title>CallFlow Lab — Connection Monitor</title>
-<link rel="stylesheet" href="/app.css">
-<script src="/app.js" defer></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1220">
+  <meta name="color-scheme" content="dark">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="নিরাপদ Express backend health এবং connection status monitor।">
+  <title>CallFlow Lab — Connection Monitor</title>
+  <link rel="stylesheet" href="/app.css">
+  <script src="/app.js" defer></script>
 </head>
 <body>
-<main class="wrap">
-<header><div class="brand"><div class="logo" aria-hidden="true">CF</div><div><strong>CallFlow Lab</strong><div class="sub">Backend Connection Monitor</div></div></div><span class="tag">SAFE MONITORING</span></header>
-<div class="eyebrow">SYSTEM STATUS</div>
-<h1>Backend সংযোগ পরীক্ষা</h1>
-<p class="intro">এই পেজটি শুধু API health status পরীক্ষা করে। এটি কোনো ফোন কল, SMS বা মেসেজ পাঠায় না এবং ব্যক্তিগত নম্বর বা ID সংগ্রহ করে না।</p>
-<section class="card" aria-labelledby="connection-title">
-<div class="head"><div><div class="muted" id="connection-title">Connection status</div><div class="status" id="status">পরীক্ষা করা হচ্ছে…</div></div><div class="pill" id="pill" role="status" aria-live="polite"><span class="dot" aria-hidden="true"></span><span id="pillText">Checking</span></div></div>
-<div class="grid">
-<div class="metric"><small>HTTP status</small><strong id="http">—</strong></div>
-<div class="metric"><small>Response time</small><strong id="latency">—</strong></div>
-<div class="metric"><small>Last checked</small><strong id="checked">Not checked yet</strong></div>
-<div class="metric"><small>Service</small><strong id="service">safe-express-health-api</strong></div>
-</div>
-<div class="endpoint"><div class="muted">Health endpoint</div><code id="endpoint">/health</code></div>
-<div class="actions"><button class="primary" id="check" type="button">Check connection</button><button class="secondary" id="copy" type="button">Copy endpoint</button></div>
-<p id="message" aria-live="polite">প্রথম health check চলছে।</p>
-<div class="note">নিরাপদ ব্যবহার: শুধু GET /health request। কোনো ফোন কল, SMS, OTP বা bulk messaging feature নেই। স্বয়ংক্রিয় health check প্রতি ৩০ সেকেন্ডে একবার হয়; পেজ লুকানো থাকলে তা বন্ধ থাকে।</div>
-</section>
-<footer>CallFlow Lab · Connection diagnostics only</footer>
-</main>
+  <main class="wrap">
+    <header class="site-header">
+      <div class="brand">
+        <div class="logo" aria-hidden="true">CF</div>
+        <div>
+          <strong>CallFlow Lab</strong>
+          <div class="sub">Backend Connection Monitor</div>
+        </div>
+      </div>
+      <span class="tag">SAFE MONITORING</span>
+    </header>
+
+    <div class="eyebrow">SYSTEM STATUS</div>
+    <h1>Backend সংযোগ পরীক্ষা</h1>
+    <p class="intro">
+      এই পেজটি শুধু API health status পরীক্ষা করে। এটি কোনো ফোন কল, SMS বা মেসেজ পাঠায় না
+      এবং ব্যক্তিগত নম্বর বা ID সংগ্রহ করে না।
+    </p>
+
+    <section class="card" aria-labelledby="connection-title">
+      <div class="head">
+        <div>
+          <div class="muted" id="connection-title">Connection status</div>
+          <div class="status" id="status">পরীক্ষা করা হচ্ছে…</div>
+        </div>
+        <div class="pill" id="pill" role="status" aria-live="polite" aria-atomic="true">
+          <span class="dot" aria-hidden="true"></span>
+          <span id="pillText">Checking</span>
+        </div>
+      </div>
+
+      <div class="grid" aria-live="off">
+        <div class="metric">
+          <small>HTTP status</small>
+          <strong id="http">—</strong>
+        </div>
+        <div class="metric">
+          <small>Response time</small>
+          <strong id="latency">—</strong>
+        </div>
+        <div class="metric">
+          <small>Last checked</small>
+          <time id="checked">Not checked yet</time>
+        </div>
+        <div class="metric">
+          <small>Service</small>
+          <strong id="service">safe-express-health-api</strong>
+        </div>
+      </div>
+
+      <div class="endpoint">
+        <div class="muted">Health endpoint</div>
+        <code id="endpoint">/health</code>
+      </div>
+
+      <div class="actions">
+        <button class="primary" id="check" type="button">Check connection</button>
+        <button class="secondary" id="copy" type="button">Copy endpoint</button>
+      </div>
+
+      <p id="message" class="message" aria-live="polite" aria-atomic="true">
+        প্রথম health check চলছে।
+      </p>
+
+      <div class="note" id="connection-help">
+        নিরাপদ ব্যবহার: শুধু GET /health request। কোনো ফোন কল, SMS, OTP বা bulk messaging feature নেই।
+        স্বয়ংক্রিয় health check প্রতি ৩০ সেকেন্ডে একবার হয়; পেজ লুকানো থাকলে তা বন্ধ থাকে।
+      </div>
+      <noscript>
+        <p class="noscript">এই connection monitor চালাতে JavaScript চালু থাকতে হবে।</p>
+      </noscript>
+    </section>
+
+    <footer>CallFlow Lab · Connection diagnostics only</footer>
+  </main>
 </body>
 </html>
