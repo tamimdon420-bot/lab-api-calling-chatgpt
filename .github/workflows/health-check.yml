@@ -1,0 +1,75 @@
+name: Safe Express Health API
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "safe-express-health-api/**"
+      - ".github/workflows/health-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: safe-express-health-api
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: safe-express-health-api/package.json
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Run regression tests
+        run: npm test
+
+      - name: Verify deployed HTTP 200 health endpoint
+        env:
+          HEALTH_URL: https://safe-express-health-api-production.up.railway.app/health
+        run: |
+          curl --silent --show-error --fail-with-body \
+            --retry 12 --retry-all-errors --retry-delay 5 \
+            --connect-timeout 10 --max-time 20 \
+            "$HEALTH_URL" --output /tmp/health.json
+          node -e '
+            const fs = require("node:fs");
+            const body = JSON.parse(fs.readFileSync("/tmp/health.json", "utf8"));
+            if (body.status !== "alive" || body.service !== "safe-express-health-api") {
+              throw new Error("Unexpected health response: " + JSON.stringify(body));
+            }
+            console.log("HTTP 200 health response verified:", body);
+          '
+
+      - name: Verify monitor page and static assets
+        run: |
+          curl --silent --show-error --fail https://safe-express-health-api-production.up.railway.app/ --output /tmp/index.html
+          grep -q 'Backend সংযোগ পরীক্ষা' /tmp/index.html
+          curl --silent --show-error --fail https://safe-express-health-api-production.up.railway.app/app.css --output /dev/null
+          curl --silent --show-error --fail https://safe-express-health-api-production.up.railway.app/app.js --output /dev/null
+
+      - name: Verify approved CORS origin
+        run: |
+          STATUS=$(curl --silent --output /dev/null --write-out "%{http_code}" \
+            --request GET \
+            --header "Origin: https://callflow-lab.vercel.app" \
+            https://safe-express-health-api-production.up.railway.app/health)
+          test "$STATUS" = "200"
+
+      - name: Verify unapproved CORS origin is blocked
+        run: |
+          STATUS=$(curl --silent --output /dev/null --write-out "%{http_code}" \
+            --request GET \
+            --header "Origin: https://unapproved.example" \
+            https://safe-express-health-api-production.up.railway.app/health)
+          test "$STATUS" = "403"
