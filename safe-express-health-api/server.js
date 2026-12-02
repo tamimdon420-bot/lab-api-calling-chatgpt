@@ -1,15 +1,20 @@
 "use strict";
 
+const path = require("node:path");
 const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
 const { rateLimit } = require("express-rate-limit");
 
 const app = express();
+const DEFAULT_ORIGINS = [
+  "https://callflow-lab.vercel.app",
+  "https://safe-express-health-api-production.up.railway.app",
+];
 const FRONTEND_ORIGINS = new Set(
-  (process.env.FRONTEND_ORIGINS || "https://callflow-lab.vercel.app")
+  (process.env.FRONTEND_ORIGINS || DEFAULT_ORIGINS.join(","))
     .split(",")
-    .map((origin) => origin.trim())
+    .map((origin) => origin.trim().replace(/\/$/, ""))
     .filter(Boolean)
 );
 
@@ -20,9 +25,8 @@ app.use(helmet());
 app.use(
   cors({
     origin(origin, callback) {
-      // Requests without an Origin header (for example, server-to-server
-      // health probes) are allowed. Browser origins must match exactly.
-      if (!origin || FRONTEND_ORIGINS.has(origin)) {
+      const normalizedOrigin = origin ? origin.replace(/\/$/, "") : "";
+      if (!origin || FRONTEND_ORIGINS.has(normalizedOrigin)) {
         return callback(null, true);
       }
       return callback(new Error("Origin not allowed"));
@@ -39,6 +43,21 @@ const healthLimiter = rateLimit({
   standardHeaders: "draft-8",
   legacyHeaders: false,
 });
+
+// Serve the connection monitor from the same origin as the health endpoint.
+// External CSS/JS assets are compatible with Helmet's default CSP.
+app.use(
+  express.static(path.join(__dirname, "public"), {
+    index: "index.html",
+    etag: true,
+    maxAge: 0,
+    setHeaders(res, filePath) {
+      if (path.basename(filePath) === "index.html") {
+        res.setHeader("Cache-Control", "no-store");
+      }
+    },
+  })
+);
 
 app.get("/", (_req, res) => {
   res.set("Cache-Control", "no-store");
