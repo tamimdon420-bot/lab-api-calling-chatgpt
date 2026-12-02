@@ -105,6 +105,28 @@ test("CORS preflight permits GET from the approved preview", async () => {
   });
 });
 
+
+test("local file WebView null origin is allowed for the read-only health endpoint", async () => {
+  await withServer(async (base) => {
+    const response = await fetch(`${base}/health`, {
+      headers: { Origin: "null" },
+    });
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("access-control-allow-origin"), "null");
+    const body = await response.json();
+    assert.equal(body.status, "alive");
+  });
+});
+
+test("local file null origin is not allowed to read the monitor page", async () => {
+  await withServer(async (base) => {
+    const response = await fetch(base, {
+      headers: { Origin: "null" },
+    });
+    assert.equal(response.status, 403);
+  });
+});
+
 test("unapproved browser origin is rejected", async () => {
   await withServer(async (base) => {
     const response = await fetch(`${base}/health`, {
