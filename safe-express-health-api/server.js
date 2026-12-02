@@ -6,8 +6,12 @@ const helmet = require("helmet");
 const { rateLimit } = require("express-rate-limit");
 
 const app = express();
-const FRONTEND_ORIGIN =
-  process.env.FRONTEND_ORIGIN || "https://callflow-lab.vercel.app";
+const FRONTEND_ORIGINS = new Set(
+  (process.env.FRONTEND_ORIGINS || "https://callflow-lab.vercel.app")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean)
+);
 
 app.set("trust proxy", 1);
 app.disable("x-powered-by");
@@ -18,7 +22,7 @@ app.use(
     origin(origin, callback) {
       // Requests without an Origin header (for example, server-to-server
       // health probes) are allowed. Browser origins must match exactly.
-      if (!origin || origin === FRONTEND_ORIGIN) {
+      if (!origin || FRONTEND_ORIGINS.has(origin)) {
         return callback(null, true);
       }
       return callback(new Error("Origin not allowed"));
