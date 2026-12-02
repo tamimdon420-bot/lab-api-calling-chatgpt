@@ -19,11 +19,13 @@ This service intentionally has no phone, SMS, call, OTP, proxy, or message-sendi
 
 ## Environment
 
-Set `FRONTEND_ORIGIN` to the exact HTTPS origin of the frontend. Default:
+Set `FRONTEND_ORIGINS` to a comma-separated list of exact HTTPS frontend origins. Example:
 
 ```text
-https://callflow-lab.vercel.app
+https://callflow-lab.vercel.app,https://your-preview-domain.vercel.app
 ```
+
+The default allowlist is `https://callflow-lab.vercel.app`.
 
 ## Local use
 
